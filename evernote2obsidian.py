@@ -717,6 +717,17 @@ Be sure to enable logging and check it after conversion.""",
     ).run()
 
 
+def set_file_times(path, created_ms, updated_ms):
+    if not (created_ms or updated_ms):
+        return
+    created = (created_ms or updated_ms) / 1000
+    updated = (updated_ms or created_ms) / 1000
+    # On macOS, a modified time earlier than the file's creation time also moves
+    # the creation time back, so stamp the created date first.
+    os.utime(path, (created, created))
+    os.utime(path, (updated, updated))
+
+
 def get_unique_filename(filename, existing_files):
     if '.' in filename:
         name, extension = filename.rsplit('.', 1)
@@ -986,6 +997,7 @@ class Exporter:
                         try:
                             with open(attachment_path_abs, "wb") as fh:
                                 fh.write(resource.data.body)
+                            set_file_times(attachment_path_abs, note.created, note.updated)
                             log(logging.INFO, f"    - ({len(resource.data.body):,} bytes) {attachment_path_abs}")
                         except Exception as e:
                             errors.append( log(logging.ERROR, f"  Error saving {attachment_path_abs}: **{e}**") )
@@ -1043,6 +1055,7 @@ class Exporter:
                             if cfg["first_line_empty"]:
                                 converted_content = "\n" + converted_content
                             fh.write(converted_content)
+                        set_file_times(note_path_abs, note.created, note.updated)
                     except Exception as e:
                         errors.append( log(logging.ERROR, f"  Error saving {note_path_abs}: **{e}**") )
 
